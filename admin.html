@@ -1864,14 +1864,14 @@
       const defaultProjName = "StockFacil Business (v3.0)";
 
       container.innerHTML = filtered.map(c => {
-        const hasTrial = Boolean(c.pruebasHabilitadas && c.pruebasHabilitadas[defaultProjId]);
+        const anyAccess = c.pruebasHabilitadas && Object.values(c.pruebasHabilitadas).some(Boolean);
         const cleanPhone = (c.telefono || "").replace(/[^0-9]/g, "");
         const waUrl = cleanPhone 
-          ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(`Hola ${c.nombre}, te contactamos desde novatechlabs respecto a tu acceso a StockFacil Business.`)}`
+          ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(`Hola ${c.nombre}, te contactamos desde novatechlabs respecto a tu acceso a nuestros sistemas.`)}`
           : "";
 
         return `
-          <div class="client-card ${hasTrial ? 'has-license' : ''}" id="clientCard-${c.id}">
+          <div class="client-card ${anyAccess ? 'has-license' : ''}" id="clientCard-${c.id}">
             <div>
               <div class="client-header">
                 <div>
@@ -1884,9 +1884,9 @@
                   </div>
                 </div>
                 <div>
-                  ${hasTrial 
-                    ? `<span class="badge-cat" style="background:rgba(34,197,94,0.18);color:#4ADE80;border-color:rgba(34,197,94,0.3);font-weight:800;">🔓 DESCARGA HABILITADA</span>` 
-                    : `<span class="badge-cat" style="color:var(--text-dim);">🔒 SIN PERMISO</span>`}
+                  ${anyAccess 
+                    ? `<span class="badge-cat" style="background:rgba(34,197,94,0.18);color:#4ADE80;border-color:rgba(34,197,94,0.3);font-weight:800;">🔓 CON DESCARGAS HABILITADAS</span>` 
+                    : `<span class="badge-cat" style="background:rgba(239,68,68,0.12);color:#F87171;border-color:rgba(239,68,68,0.3);font-weight:700;">🔒 DESCARGAS INHABILITADAS</span>`}
                 </div>
               </div>
 
@@ -1902,29 +1902,33 @@
                 ${c.notas ? `<span style="color:var(--text-dim);font-style:italic;">📝 ${escapeHtml(c.notas)}</span>` : ""}
               </div>
 
-              <!-- Panel de Control de Permiso de Descarga -->
+              <!-- Panel de Control de Permiso de Descarga por Software -->
               <div class="client-controls-panel">
-                <div style="font-size:11.5px;font-weight:800;color:var(--amber-start);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">
-                  📦 Software: ${escapeHtml(defaultProjName)}
+                <div style="font-size:11.5px;font-weight:800;color:var(--amber-start);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">
+                  📦 Permisos de Descarga por Software:
                 </div>
 
-                <!-- Control de Permiso de Descarga -->
-                <div class="control-row">
-                  <div>
-                    <div style="font-size:12.5px;font-weight:700;color:var(--text-white);display:flex;align-items:center;gap:6px;">
-                      <span>Permiso de Descarga:</span>
-                      ${hasTrial 
-                        ? `<span style="color:#4ADE80;font-size:11px;font-weight:800;">● Habilitada (Prueba 10 Días)</span>` 
-                        : `<span style="color:#A1A1AA;font-size:11px;font-weight:700;">○ Sin permiso (Bloqueada)</span>`}
+                ${projects.map(proj => {
+                  const projHasAccess = Boolean(c.pruebasHabilitadas && c.pruebasHabilitadas[proj.id]);
+                  return `
+                    <div class="control-row" style="margin-bottom:8px;border-bottom:1px solid #1C1C24;padding-bottom:8px;">
+                      <div style="flex:1;">
+                        <div style="font-size:12.5px;font-weight:700;color:var(--text-white);display:flex;align-items:center;gap:6px;">
+                          <span>${escapeHtml(proj.nombre)}:</span>
+                          ${projHasAccess 
+                            ? `<span style="color:#4ADE80;font-size:11px;font-weight:800;">● Habilitada</span>` 
+                            : `<span style="color:#F87171;font-size:11px;font-weight:700;">○ Inhabilitada</span>`}
+                        </div>
+                        <div style="font-size:11px;color:var(--text-dim);">
+                          ${projHasAccess ? "El cliente puede descargar directamente en la web." : "Descarga protegida (botón rojo en la web)."}
+                        </div>
+                      </div>
+                      <button class="${projHasAccess ? 'btn-subtle' : 'btn-outline-amber'}" style="font-size:11px;padding:5px 10px;font-weight:700;" onclick="toggleClientTrial('${c.id}', '${proj.id}')">
+                        ${projHasAccess ? "🔒 Bloquear" : "🔓 Habilitar"}
+                      </button>
                     </div>
-                    <div style="font-size:11px;color:var(--text-dim);">
-                      ${hasTrial ? "El cliente tiene acceso directo a la descarga en la web." : "La descarga está bloqueada hasta que le des permiso."}
-                    </div>
-                  </div>
-                  <button class="${hasTrial ? 'btn-subtle' : 'btn-outline-amber'}" style="font-size:11.5px;padding:6px 12px;font-weight:700;" onclick="toggleClientTrial('${c.id}', '${defaultProjId}')">
-                    ${hasTrial ? "🔒 Bloquear Descarga" : "🔓 Habilitar Descarga"}
-                  </button>
-                </div>
+                  `;
+                }).join("")}
               </div>
             </div>
 
@@ -1967,6 +1971,9 @@
       const idx = clients.findIndex(c => String(c.id) === String(clientId));
       if (idx === -1) return;
 
+      const p = projects.find(item => item.id === projId);
+      const pName = p ? p.nombre : projId;
+
       if (!clients[idx].pruebasHabilitadas) clients[idx].pruebasHabilitadas = {};
       const newState = !clients[idx].pruebasHabilitadas[projId];
       clients[idx].pruebasHabilitadas[projId] = newState;
@@ -1975,7 +1982,7 @@
       const clientEmail = (clients[idx].email || "").toLowerCase().trim();
       leads.forEach(l => {
         if (l.email && l.email.toLowerCase().trim() === clientEmail) {
-          if (l.proyectoId === projId || l.proyecto.includes("StockFacil")) {
+          if (l.proyectoId === projId || l.proyecto === pName || (projId === "stockfacil-business" && l.proyecto.includes("StockFacil"))) {
             l.pruebaHabilitada = newState;
             if (newState && l.estado === "PENDIENTE") l.estado = "ATENDIDO";
           }
@@ -1986,8 +1993,8 @@
 
       saveClients();
       showToast(newState 
-        ? `🎉 ¡Prueba gratuita habilitada para ${clients[idx].nombre}!` 
-        : `Prueba pausada para ${clients[idx].nombre}`);
+        ? `🎉 ¡Descarga de ${pName} habilitada para ${clients[idx].nombre}!` 
+        : `Descarga de ${pName} bloqueada para ${clients[idx].nombre}`);
     }
 
     function generateRandomLicenseKey(prefix = "SFB") {
