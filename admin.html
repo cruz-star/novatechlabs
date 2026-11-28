@@ -1363,47 +1363,51 @@
   <!-- ==========================================================================
        MODAL: MENSAJE DIRECTO / NOTIFICACIÓN RÁPIDA AL CLIENTE
        ========================================================================== -->
+  <!-- ==========================================================================
+       MODAL: NOTIFICACIÓN DE DESCARGA HABILITADA AL CLIENTE
+       ========================================================================== -->
   <div id="clientNotifyModal" class="modal-overlay" onclick="closeModalOnOverlay(event, 'clientNotifyModal')">
-    <div class="modal-card" style="max-width:560px;">
+    <div class="modal-card" style="max-width:580px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
         <div>
-          <h3 style="font-size:18px;font-weight:800;color:var(--text-white);">Enviar Notificación al Cliente</h3>
+          <h3 style="font-size:18px;font-weight:800;color:var(--text-white);display:flex;align-items:center;gap:8px;">
+            <span>📢</span>
+            <span>Notificar Descarga Habilitada</span>
+          </h3>
           <p id="notifyModalSubtitle" style="font-size:12.5px;color:var(--text-muted);margin-top:2px;"></p>
         </div>
         <button class="btn-subtle" onclick="closeClientNotifyModal()" style="padding:4px 8px;font-size:12px;">✕</button>
       </div>
 
       <div style="margin-bottom:12px;">
-        <label class="form-label">Plantilla Rápida:</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-          <button type="button" class="btn-subtle" id="notifyTplTrialBtn" onclick="applyClientNotifyTemplate('TRIAL')" style="font-size:11.5px;padding:6px 10px;border-color:#06B6D4;color:#38BDF8;">
-            🎁 Descarga Habilitada
-          </button>
-          <button type="button" class="btn-subtle" id="notifyTplFollowupBtn" onclick="applyClientNotifyTemplate('FOLLOWUP')" style="font-size:11.5px;padding:6px 10px;">
-            📞 Seguimiento de Prueba
-          </button>
+        <label class="form-label">Plantilla rápida por software:</label>
+        <div id="notifyTplButtonsRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <!-- Dinámico: se genera según los software del catálogo y permisos del cliente -->
         </div>
       </div>
 
       <div class="form-group" style="margin-bottom:14px;">
-        <label class="form-label" for="notifyTextarea">Mensaje personalizado *</label>
-        <textarea id="notifyTextarea" class="textarea-field" rows="7" style="font-size:13px;line-height:1.5;"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <label class="form-label" for="notifyTextarea" style="margin-bottom:0;">Mensaje (puedes editarlo o agregar detalles) *</label>
+          <span style="font-size:11px;color:var(--text-dim);">Actualiza links automáticamente</span>
+        </div>
+        <textarea id="notifyTextarea" class="textarea-field" rows="8" style="font-size:13px;line-height:1.5;" oninput="updateNotifyLinks()"></textarea>
       </div>
 
       <div style="border-top:1px solid #202028;padding-top:14px;display:flex;flex-direction:column;gap:8px;">
         <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Enviar vía:</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a id="btnNotifyWhatsApp" href="#" target="_blank" class="btn-whatsapp" style="flex:1;justify-content:center;padding:10px;">
-            WhatsApp
+          <a id="btnNotifyWhatsApp" href="#" target="_blank" class="btn-whatsapp" style="flex:1.2;justify-content:center;padding:10px;font-size:13px;font-weight:700;text-decoration:none;">
+            📱 WhatsApp
           </a>
-          <a id="btnNotifyGmail" href="#" target="_blank" class="btn-subtle" style="flex:1;justify-content:center;color:#FF7B72;padding:10px;">
-            Gmail
+          <a id="btnNotifyGmail" href="#" target="_blank" class="btn-subtle" style="flex:1;justify-content:center;color:#FF7B72;padding:10px;font-size:13px;font-weight:700;text-decoration:none;">
+            📧 Gmail
           </a>
-          <a id="btnNotifyMailto" href="#" class="btn-subtle" style="padding:10px;">
-            Correo
+          <a id="btnNotifyMailto" href="#" class="btn-subtle" style="padding:10px;font-size:13px;text-decoration:none;">
+            ✉️ Correo
           </a>
-          <button type="button" class="btn-subtle" onclick="copyNotifyText()" style="padding:10px;">
-            Copiar
+          <button type="button" class="btn-subtle" onclick="copyNotifyText()" style="padding:10px;font-size:13px;">
+            📋 Copiar
           </button>
         </div>
       </div>
@@ -1574,7 +1578,22 @@
     const CLIENT_SESSION_KEY = "novatechlabs_client_session_v1";
     const PIN_STORAGE_KEY = "novatechlabs_creator_pin_v1";
     const CREATOR_SESSION_KEY = "novatechlabs_creator_session_active";
+    const CLIENTS_PAGE_URL = "https://cruz-star.github.io/novatechlabs/";
     const DEFAULT_PIN = "1234";
+
+    function formatWhatsAppPhone(phone) {
+      if (!phone) return "";
+      let digits = String(phone).replace(/[^0-9]/g, "");
+      if (!digits) return "";
+      if (digits.startsWith("549")) return digits;
+      if (digits.startsWith("54") && digits.length >= 12) {
+        if (digits.charAt(2) !== "9") return "549" + digits.slice(2);
+        return digits;
+      }
+      if (digits.length === 10) return "549" + digits;
+      if (digits.length === 11 && digits.startsWith("0")) return "549" + digits.slice(1);
+      return digits;
+    }
 
     let projects = [];
     let leads = [];
@@ -1865,7 +1884,7 @@
 
       container.innerHTML = filtered.map(c => {
         const anyAccess = c.pruebasHabilitadas && Object.values(c.pruebasHabilitadas).some(Boolean);
-        const cleanPhone = (c.telefono || "").replace(/[^0-9]/g, "");
+        const cleanPhone = formatWhatsAppPhone(c.telefono);
         const waUrl = cleanPhone 
           ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(`Hola ${c.nombre}, te contactamos desde novatechlabs respecto a tu acceso a nuestros sistemas.`)}`
           : "";
@@ -1895,7 +1914,7 @@
                   📧 ${escapeHtml(c.email)}
                 </span>
                 ${c.telefono ? `
-                  <a href="${waUrl}" target="_blank" style="color:#22C55E;font-weight:700;text-decoration:none;" title="Abrir WhatsApp">
+                  <a href="${cleanPhone ? `https://api.whatsapp.com/send?phone=${cleanPhone}` : '#'}" target="_blank" style="color:#22C55E;font-weight:700;text-decoration:none;" title="Abrir WhatsApp">
                     📱 ${escapeHtml(c.telefono)}
                   </a>
                 ` : `<span style="color:var(--text-dim);">📱 Sin teléfono</span>`}
@@ -1935,8 +1954,8 @@
             <!-- Acciones al pie de la tarjeta -->
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #1C1C22;padding-top:10px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn-gradient" style="font-size:11.5px;padding:6px 11px;" onclick="openClientNotifyModal('${c.id}')" title="Enviar aviso de descarga habilitada por WhatsApp o Gmail">
-                  💬 Avisar por WhatsApp
+                <button class="btn-gradient" style="font-size:11.5px;padding:6px 11px;display:inline-flex;align-items:center;gap:5px;" onclick="openClientNotifyModal('${c.id}')" title="Notificar descarga habilitada por WhatsApp, Gmail o Correo">
+                  📢 Notificar Descarga
                 </button>
                 ${cleanPhone ? `
                   <a href="${waUrl}" target="_blank" class="btn-whatsapp" style="font-size:11.5px;padding:6px 10px;" title="Abrir chat de WhatsApp">
@@ -2194,69 +2213,156 @@ novatechlabs0001@gmail.com`;
       closeManualClientModal();
     }
 
+    let activeNotifyTemplateTarget = null;
+
     function openClientNotifyModal(clientId) {
       const c = clients.find(item => String(item.id) === String(clientId));
       if (!c) return;
 
       activeNotifyClient = c;
+      const formattedPhone = formatWhatsAppPhone(c.telefono);
       const sub = document.getElementById("notifyModalSubtitle");
-      if (sub) sub.textContent = `Destinatario: ${c.nombre} (📧 ${c.email}${c.telefono ? ' • 📱 ' + c.telefono : ''})`;
+      if (sub) {
+        sub.textContent = `Destinatario: ${c.nombre} • 📧 ${c.email}${c.telefono ? ' • 📱 ' + c.telefono : ' • Sin teléfono'}`;
+      }
 
-      applyClientNotifyTemplate("TRIAL");
+      // Renderizar dinámicamente botones de plantilla según el catálogo y los permisos de este cliente
+      renderNotifyTemplateButtons();
+
       document.getElementById("clientNotifyModal").classList.add("active");
     }
 
     function closeClientNotifyModal() {
       document.getElementById("clientNotifyModal").classList.remove("active");
       activeNotifyClient = null;
+      activeNotifyTemplateTarget = null;
     }
 
-    function applyClientNotifyTemplate(type) {
+    function renderNotifyTemplateButtons() {
       if (!activeNotifyClient) return;
+      const container = document.getElementById("notifyTplButtonsRow");
+      if (!container) return;
 
-      const btnT = document.getElementById("notifyTplTrialBtn");
-      const btnL = document.getElementById("notifyTplLicenseBtn");
-      const btnF = document.getElementById("notifyTplFollowupBtn");
+      const c = activeNotifyClient;
+      const enabledProjects = projects.filter(p => c.pruebasHabilitadas && c.pruebasHabilitadas[p.id]);
 
-      if (btnT) { btnT.style.borderColor = type === "TRIAL" ? "#06B6D4" : "var(--border)"; btnT.style.color = type === "TRIAL" ? "#38BDF8" : "var(--text-white)"; }
-      if (btnL) { btnL.style.borderColor = type === "LICENSE" ? "#06B6D4" : "var(--border)"; btnL.style.color = type === "LICENSE" ? "#38BDF8" : "var(--text-white)"; }
-      if (btnF) { btnF.style.borderColor = type === "FOLLOWUP" ? "#06B6D4" : "var(--border)"; btnF.style.color = type === "FOLLOWUP" ? "#38BDF8" : "var(--text-white)"; }
+      let html = "";
+
+      // 1. Botón por cada software del catálogo
+      projects.forEach(proj => {
+        const isEnabled = Boolean(c.pruebasHabilitadas && c.pruebasHabilitadas[proj.id]);
+        html += `
+          <button type="button" class="btn-subtle notify-tpl-btn" data-target="${proj.id}" onclick="applyClientNotifyTemplate('${proj.id}')" style="font-size:11.5px;padding:6px 10px;display:inline-flex;align-items:center;gap:5px;">
+            <span>${isEnabled ? '🟢' : '⚪'}</span>
+            <span>${escapeHtml(proj.nombre)}</span>
+            <span style="font-size:10px;opacity:0.8;">(${isEnabled ? 'Habilitada' : 'Inhabilitada'})</span>
+          </button>
+        `;
+      });
+
+      // 2. Si tiene más de un software habilitado, agregar opción para avisar de todos
+      if (enabledProjects.length > 1) {
+        html += `
+          <button type="button" class="btn-subtle notify-tpl-btn" data-target="ALL" onclick="applyClientNotifyTemplate('ALL')" style="font-size:11.5px;padding:6px 10px;display:inline-flex;align-items:center;gap:5px;">
+            <span>🎁</span>
+            <span>Todos los Habilitados (${enabledProjects.length})</span>
+          </button>
+        `;
+      }
+
+      // 3. Botón de seguimiento
+      html += `
+        <button type="button" class="btn-subtle notify-tpl-btn" data-target="FOLLOWUP" onclick="applyClientNotifyTemplate('FOLLOWUP')" style="font-size:11.5px;padding:6px 10px;display:inline-flex;align-items:center;gap:5px;">
+          <span>📞</span>
+          <span>Seguimiento</span>
+        </button>
+      `;
+
+      container.innerHTML = html;
+
+      // Seleccionar por defecto el primer software habilitado, o el primero del catálogo
+      const defaultTarget = enabledProjects.length > 0 ? enabledProjects[0].id : (projects[0] ? projects[0].id : "FOLLOWUP");
+      applyClientNotifyTemplate(defaultTarget);
+    }
+
+    function applyClientNotifyTemplate(target) {
+      if (!activeNotifyClient) return;
+      activeNotifyTemplateTarget = target;
+
+      // Resaltar visualmente el botón activo
+      document.querySelectorAll(".notify-tpl-btn").forEach(btn => {
+        const isSelected = btn.getAttribute("data-target") === String(target);
+        if (isSelected) {
+          btn.style.borderColor = "#06B6D4";
+          btn.style.color = "#38BDF8";
+          btn.style.background = "rgba(6,182,212,0.15)";
+        } else {
+          btn.style.borderColor = "var(--border)";
+          btn.style.color = "var(--text-white)";
+          btn.style.background = "";
+        }
+      });
 
       const ta = document.getElementById("notifyTextarea");
+      if (!ta) return;
+
       const name = activeNotifyClient.nombre;
       const email = activeNotifyClient.email;
-      const defaultKey = (activeNotifyClient.clavesLicencia && activeNotifyClient.clavesLicencia["stockfacil-business"]) || "SFB-2026-ACTIVA";
 
-      if (type === "TRIAL") {
+      if (target === "FOLLOWUP") {
         ta.value = 
-`Hola ${name}, te avisamos desde novatechlabs que ya tenés HABILITADA la descarga de prueba gratuita de StockFacil Business en nuestro sitio:
-👉 ${CLIENTS_PAGE_URL}
+`Hola ${name}, ¿cómo estás? Te escribimos de novatechlabs para saber cómo te resultó el uso de nuestros sistemas en tu negocio.
 
-Ingresá con tu correo (${email}) y podrás descargar el instalador directamente. Funciona 100% offline y seguro en tu PC.
-
-¡Cualquier consulta estamos a tu disposición!
-novatechlabs0001@gmail.com`;
-      } else if (type === "LICENSE") {
-        ta.value = 
-`Hola ${name}, ¡muchas gracias por adquirir StockFacil Business!
-
-Tu Clave Oficial Permanente es:
-🔑 ${defaultKey}
-
-Podés descargar tu versión comercial oficial desde:
-👉 ${CLIENTS_PAGE_URL} (ingresando con ${email}).
-
-Todos los productos y cuentas de tus clientes cargados durante la prueba se conservan intactos.
-
-novatechlabs • Software & App Studio`;
-      } else {
-        ta.value = 
-`Hola ${name}, ¿cómo estás? Te escribimos de novatechlabs para saber cómo te resultó la prueba de StockFacil Business en tu negocio.
-
-Si necesitás asistencia con la carga de productos, tickets o querés coordinar tu versión definitiva de por vida, avísanos con gusto.
+Si necesitás asistencia técnica, resolver alguna duda o querés consultar sobre funcionalidades adicionales, avísanos con gusto.
 
 Saludos cordiales,
+novatechlabs • Software & App Studio
+${CLIENTS_PAGE_URL}`;
+      } else if (target === "ALL") {
+        const enabledList = projects
+          .filter(p => activeNotifyClient.pruebasHabilitadas && activeNotifyClient.pruebasHabilitadas[p.id])
+          .map(p => `• ${p.nombre}`)
+          .join("\n");
+
+        ta.value = 
+`Hola ${name}, ¡buenas noticias! Desde novatechlabs te avisamos que ya tenés HABILITADA la descarga de tus aplicaciones:
+
+${enabledList}
+
+👉 Podés descargarlas directamente en nuestro sitio oficial:
+${CLIENTS_PAGE_URL}
+
+Ingresá con tu correo (${email}) y los botones de descarga estarán en verde listos para vos.
+
+¡Cualquier consulta técnica estamos a tu disposición!
 novatechlabs • Software & App Studio`;
+      } else {
+        const proj = projects.find(p => String(p.id) === String(target)) || { nombre: target };
+        const projName = proj.nombre;
+        const isApk = (proj.archivoNombre || "").toLowerCase().endsWith(".apk") || projName.toLowerCase().includes("cal");
+        const isWindows = (proj.archivoNombre || "").toLowerCase().endsWith(".exe") || (proj.archivoNombre || "").toLowerCase().endsWith(".zip") || projName.toLowerCase().includes("stockfacil");
+
+        let deviceInstructions = "";
+        if (isApk) {
+          deviceInstructions = `Podrás descargar e instalar el archivo APK directamente en tu celular o tablet Android.`;
+        } else if (isWindows) {
+          deviceInstructions = `Podrás descargar el instalador e instalarlo directamente en tu computadora con Windows. Funciona 100% offline y seguro.`;
+        } else {
+          deviceInstructions = `Podrás descargarlo directamente en tu dispositivo para comenzar a utilizarlo.`;
+        }
+
+        ta.value = 
+`Hola ${name}, te avisamos desde novatechlabs que ya tenés HABILITADA la descarga de ${projName}:
+
+👉 Accedé a nuestro sitio: ${CLIENTS_PAGE_URL}
+
+Ingresá con tu correo registrado (${email}) y el botón de descarga se mostrará habilitado en verde.
+${deviceInstructions}
+
+¡Cualquier consulta o asistencia que necesites estamos a tu disposición!
+Saludos cordiales,
+novatechlabs • Software & App Studio
+novatechlabs0001@gmail.com`;
       }
 
       updateNotifyLinks();
@@ -2265,19 +2371,31 @@ novatechlabs • Software & App Studio`;
     function updateNotifyLinks() {
       if (!activeNotifyClient) return;
       const text = document.getElementById("notifyTextarea").value;
-      const cleanPhone = (activeNotifyClient.telefono || "").replace(/[^0-9]/g, "");
+      const cleanPhone = formatWhatsAppPhone(activeNotifyClient.telefono);
+      const email = activeNotifyClient.email || "";
 
       const waUrl = cleanPhone 
         ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(text)}`
         : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(activeNotifyClient.email)}&su=${encodeURIComponent("[novatechlabs] Notificación oficial sobre tu software")}&body=${encodeURIComponent(text)}`;
-      const mailtoUrl = `mailto:${encodeURIComponent(activeNotifyClient.email)}?subject=${encodeURIComponent("[novatechlabs] Notificación oficial")}&body=${encodeURIComponent(text)}`;
+
+      const subject = `[novatechlabs] Notificación: Descarga habilitada en nuestro sitio`;
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+      const mailtoUrl = email 
+        ? `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`
+        : `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
 
       const btnWa = document.getElementById("btnNotifyWhatsApp");
       const btnGm = document.getElementById("btnNotifyGmail");
       const btnM = document.getElementById("btnNotifyMailto");
 
-      if (btnWa) btnWa.href = waUrl;
+      if (btnWa) {
+        btnWa.href = waUrl;
+        if (!cleanPhone) {
+          btnWa.title = "El cliente no tiene teléfono cargado. Abrirá WhatsApp para elegir contacto.";
+        } else {
+          btnWa.title = `Enviar a +${cleanPhone}`;
+        }
+      }
       if (btnGm) btnGm.href = gmailUrl;
       if (btnM) btnM.href = mailtoUrl;
     }
@@ -2286,7 +2404,7 @@ novatechlabs • Software & App Studio`;
       const text = document.getElementById("notifyTextarea").value;
       try {
         await navigator.clipboard.writeText(text);
-        showToast("¡Texto de notificación copiado!");
+        showToast("¡Texto de notificación copiado al portapapeles!");
       } catch (_) {
         showToast("Error al copiar texto");
       }
@@ -2528,7 +2646,6 @@ novatechlabs • Software & App Studio`;
        LÓGICA DEL MODAL DE RESPUESTA DIRECTA AL CLIENTE
        ========================================================================== */
     let activeReplyingLead = null;
-    const CLIENTS_PAGE_URL = "https://cruz-star.github.io/novatechlabs/";
 
     function closeModalOnOverlay(e, modalId) {
       if (e.target.id === modalId) {
