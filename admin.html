@@ -834,9 +834,8 @@
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn-subtle" id="filterClientsAll" onclick="filterClients('ALL')" style="font-size:11.5px;padding:6px 11px;border-color:#3B82F6;color:#60A5FA;">Todos (<span id="countClientsAll">0</span>)</button>
-            <button class="btn-subtle" id="filterClientsTrial" onclick="filterClients('TRIAL')" style="font-size:11.5px;padding:6px 11px;color:#4ADE80;">Con Prueba (<span id="countClientsTrial">0</span>)</button>
-            <button class="btn-subtle" id="filterClientsLicense" onclick="filterClients('LICENSE')" style="font-size:11.5px;padding:6px 11px;color:#38BDF8;">Versión Oficial (<span id="countClientsLicense">0</span>)</button>
-            <button class="btn-subtle" id="filterClientsPending" onclick="filterClients('PENDING')" style="font-size:11.5px;padding:6px 11px;color:#F87171;">Sin Habilitar (<span id="countClientsPending">0</span>)</button>
+            <button class="btn-subtle" id="filterClientsTrial" onclick="filterClients('TRIAL')" style="font-size:11.5px;padding:6px 11px;color:#4ADE80;">Con Permiso (<span id="countClientsTrial">0</span>)</button>
+            <button class="btn-subtle" id="filterClientsPending" onclick="filterClients('PENDING')" style="font-size:11.5px;padding:6px 11px;color:#F87171;">Sin Permiso (<span id="countClientsPending">0</span>)</button>
           </div>
         </div>
 
@@ -1349,11 +1348,7 @@
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-white);cursor:pointer;">
             <input type="checkbox" id="manualClientEnableTrial" checked style="width:16px;height:16px;accent-color:#06B6D4;cursor:pointer;" />
-            Habilitar <strong>prueba gratuita</strong> de inmediato para StockFacil Business
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-white);cursor:pointer;">
-            <input type="checkbox" id="manualClientEnableLicense" style="width:16px;height:16px;accent-color:#06B6D4;cursor:pointer;" />
-            Otorgar <strong>Versión Comercial Permanente</strong> de inmediato
+            Habilitar <strong>permiso de descarga</strong> de inmediato para StockFacil Business
           </label>
         </div>
 
@@ -1382,10 +1377,7 @@
         <label class="form-label">Plantilla Rápida:</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
           <button type="button" class="btn-subtle" id="notifyTplTrialBtn" onclick="applyClientNotifyTemplate('TRIAL')" style="font-size:11.5px;padding:6px 10px;border-color:#06B6D4;color:#38BDF8;">
-            🎁 Prueba Habilitada
-          </button>
-          <button type="button" class="btn-subtle" id="notifyTplLicenseBtn" onclick="applyClientNotifyTemplate('LICENSE')" style="font-size:11.5px;padding:6px 10px;">
-            🔑 Clave Oficial
+            🎁 Descarga Habilitada
           </button>
           <button type="button" class="btn-subtle" id="notifyTplFollowupBtn" onclick="applyClientNotifyTemplate('FOLLOWUP')" style="font-size:11.5px;padding:6px 10px;">
             📞 Seguimiento de Prueba
@@ -1823,25 +1815,20 @@
       }
 
       let trialCount = 0;
-      let licenseCount = 0;
       let pendingCount = 0;
 
       clients.forEach(c => {
-        const hasLic = c.licenciasPermanentes && Object.values(c.licenciasPermanentes).some(Boolean);
         const hasTrial = c.pruebasHabilitadas && Object.values(c.pruebasHabilitadas).some(Boolean);
-        if (hasLic) licenseCount++;
         if (hasTrial) trialCount++;
-        if (!hasLic && !hasTrial) pendingCount++;
+        else pendingCount++;
       });
 
       const countAll = document.getElementById("countClientsAll");
       const countTrial = document.getElementById("countClientsTrial");
-      const countLicense = document.getElementById("countClientsLicense");
       const countPending = document.getElementById("countClientsPending");
 
       if (countAll) countAll.textContent = total;
       if (countTrial) countTrial.textContent = trialCount;
-      if (countLicense) countLicense.textContent = licenseCount;
       if (countPending) countPending.textContent = pendingCount;
 
       let filtered = clients.filter(c => {
@@ -1849,16 +1836,13 @@
           const matchName = (c.nombre || "").toLowerCase().includes(q);
           const matchEmail = (c.email || "").toLowerCase().includes(q);
           const matchPhone = (c.telefono || "").toLowerCase().includes(q);
-          const matchKeys = Object.values(c.clavesLicencia || {}).some(k => (k || "").toLowerCase().includes(q));
-          if (!matchName && !matchEmail && !matchPhone && !matchKeys) return false;
+          if (!matchName && !matchEmail && !matchPhone) return false;
         }
 
-        const hasLic = c.licenciasPermanentes && Object.values(c.licenciasPermanentes).some(Boolean);
         const hasTrial = c.pruebasHabilitadas && Object.values(c.pruebasHabilitadas).some(Boolean);
 
         if (currentClientsFilter === "TRIAL") return hasTrial;
-        if (currentClientsFilter === "LICENSE") return hasLic;
-        if (currentClientsFilter === "PENDING") return !hasLic && !hasTrial;
+        if (currentClientsFilter === "PENDING") return !hasTrial;
         return true;
       });
 
@@ -1880,8 +1864,6 @@
       const defaultProjName = "StockFacil Business (v3.0)";
 
       container.innerHTML = filtered.map(c => {
-        const hasLic = Boolean(c.licenciasPermanentes && c.licenciasPermanentes[defaultProjId]);
-        const licKey = (c.clavesLicencia && c.clavesLicencia[defaultProjId]) || "";
         const hasTrial = Boolean(c.pruebasHabilitadas && c.pruebasHabilitadas[defaultProjId]);
         const cleanPhone = (c.telefono || "").replace(/[^0-9]/g, "");
         const waUrl = cleanPhone 
@@ -1889,7 +1871,7 @@
           : "";
 
         return `
-          <div class="client-card ${hasLic ? 'has-license' : ''}" id="clientCard-${c.id}">
+          <div class="client-card ${hasTrial ? 'has-license' : ''}" id="clientCard-${c.id}">
             <div>
               <div class="client-header">
                 <div>
@@ -1902,11 +1884,9 @@
                   </div>
                 </div>
                 <div>
-                  ${hasLic 
-                    ? `<span class="badge-cat" style="background:rgba(59,130,246,0.18);color:#38BDF8;border-color:#06B6D4;font-weight:800;">🏆 VERSIÓN OFICIAL</span>` 
-                    : (hasTrial 
-                        ? `<span class="badge-cat" style="background:rgba(34,197,94,0.18);color:#4ADE80;border-color:rgba(34,197,94,0.3);font-weight:800;">🔓 PRUEBA ACTIVA</span>` 
-                        : `<span class="badge-cat" style="color:var(--text-dim);">🔒 SIN HABILITAR</span>`)}
+                  ${hasTrial 
+                    ? `<span class="badge-cat" style="background:rgba(34,197,94,0.18);color:#4ADE80;border-color:rgba(34,197,94,0.3);font-weight:800;">🔓 DESCARGA HABILITADA</span>` 
+                    : `<span class="badge-cat" style="color:var(--text-dim);">🔒 SIN PERMISO</span>`}
                 </div>
               </div>
 
@@ -1922,74 +1902,37 @@
                 ${c.notas ? `<span style="color:var(--text-dim);font-style:italic;">📝 ${escapeHtml(c.notas)}</span>` : ""}
               </div>
 
-              <!-- Panel de Control Rápido de Versión y Pruebas -->
+              <!-- Panel de Control de Permiso de Descarga -->
               <div class="client-controls-panel">
                 <div style="font-size:11.5px;font-weight:800;color:var(--amber-start);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">
-                  📦 Software Principal: ${escapeHtml(defaultProjName)}
+                  📦 Software: ${escapeHtml(defaultProjName)}
                 </div>
 
-                <!-- Control de Prueba Gratuita -->
-                <div class="control-row" style="border-bottom:1px solid #1C1C24;padding-bottom:10px;">
-                  <div>
-                    <div style="font-size:12.5px;font-weight:700;color:var(--text-white);display:flex;align-items:center;gap:6px;">
-                      <span>Prueba Gratuita:</span>
-                      ${hasTrial 
-                        ? `<span style="color:#4ADE80;font-size:11px;font-weight:800;">● Habilitada</span>` 
-                        : `<span style="color:#A1A1AA;font-size:11px;font-weight:700;">○ Inactiva</span>`}
-                    </div>
-                    <div style="font-size:11px;color:var(--text-dim);">
-                      ${hasTrial ? "El cliente puede descargar y probar el software en la web." : "Descarga bloqueada en la web hasta autorizar."}
-                    </div>
-                  </div>
-                  <button class="${hasTrial ? 'btn-subtle' : 'btn-outline-amber'}" style="font-size:11.5px;padding:5px 10px;" onclick="toggleClientTrial('${c.id}', '${defaultProjId}')">
-                    ${hasTrial ? "🔒 Pausar Prueba" : "🔓 Habilitar Prueba"}
-                  </button>
-                </div>
-
-                <!-- Control de Versión Comercial Permanente -->
+                <!-- Control de Permiso de Descarga -->
                 <div class="control-row">
                   <div>
                     <div style="font-size:12.5px;font-weight:700;color:var(--text-white);display:flex;align-items:center;gap:6px;">
-                      <span>Versión Comercial:</span>
-                      ${hasLic 
-                        ? `<span style="color:#38BDF8;font-size:11px;font-weight:900;">🏆 Permanente Habilitada</span>` 
-                        : `<span style="color:var(--text-dim);font-size:11px;">Sin asignar</span>`}
+                      <span>Permiso de Descarga:</span>
+                      ${hasTrial 
+                        ? `<span style="color:#4ADE80;font-size:11px;font-weight:800;">● Habilitada (Prueba 10 Días)</span>` 
+                        : `<span style="color:#A1A1AA;font-size:11px;font-weight:700;">○ Sin permiso (Bloqueada)</span>`}
                     </div>
                     <div style="font-size:11px;color:var(--text-dim);">
-                      ${hasLic ? "Habilitada de por vida con clave comercial oficial." : "No cuenta con versión definitiva asignada."}
+                      ${hasTrial ? "El cliente tiene acceso directo a la descarga en la web." : "La descarga está bloqueada hasta que le des permiso."}
                     </div>
                   </div>
-                  ${hasLic ? `
-                    <button class="btn-subtle" style="font-size:11px;padding:5px 9px;color:#38BDF8;border-color:rgba(59,130,246,0.3);" onclick="openAssignLicenseModal('${c.id}', '${defaultProjId}')" title="Modificar o ver detalles">
-                      ✏️ Gestionar
-                    </button>
-                  ` : `
-                    <button class="btn-activate-lic" onclick="openAssignLicenseModal('${c.id}', '${defaultProjId}')" title="Otorgar clave y habilitar versión oficial">
-                      🔑 Otorgar Clave
-                    </button>
-                  `}
+                  <button class="${hasTrial ? 'btn-subtle' : 'btn-outline-amber'}" style="font-size:11.5px;padding:6px 12px;font-weight:700;" onclick="toggleClientTrial('${c.id}', '${defaultProjId}')">
+                    ${hasTrial ? "🔒 Bloquear Descarga" : "🔓 Habilitar Descarga"}
+                  </button>
                 </div>
-
-                ${hasLic ? `
-                  <!-- Clave Oficial -->
-                  <div class="license-key-display">
-                    <div>
-                      <span style="color:var(--text-dim);font-size:11px;display:block;font-family:sans-serif;">CLAVE OFICIAL:</span>
-                      <span>${escapeHtml(licKey || "SFB-2026-PERMANENTE")}</span>
-                    </div>
-                    <button class="btn-key-action" onclick="copyClientText('${escapeHtml(licKey)}', '¡Clave oficial copiada!')">
-                      Copiar
-                    </button>
-                  </div>
-                ` : ""}
               </div>
             </div>
 
             <!-- Acciones al pie de la tarjeta -->
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #1C1C22;padding-top:10px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn-gradient" style="font-size:11.5px;padding:6px 11px;" onclick="openClientNotifyModal('${c.id}')" title="Enviar mensaje, aviso de prueba o clave por WhatsApp o Gmail">
-                  💬 Avisar / Notificar
+                <button class="btn-gradient" style="font-size:11.5px;padding:6px 11px;" onclick="openClientNotifyModal('${c.id}')" title="Enviar aviso de descarga habilitada por WhatsApp o Gmail">
+                  💬 Avisar por WhatsApp
                 </button>
                 ${cleanPhone ? `
                   <a href="${waUrl}" target="_blank" class="btn-whatsapp" style="font-size:11.5px;padding:6px 10px;" title="Abrir chat de WhatsApp">
@@ -2011,12 +1954,10 @@
       currentClientsFilter = filter;
       const bAll = document.getElementById("filterClientsAll");
       const bTrial = document.getElementById("filterClientsTrial");
-      const bLic = document.getElementById("filterClientsLicense");
       const bPend = document.getElementById("filterClientsPending");
 
       if (bAll) { bAll.style.borderColor = filter === "ALL" ? "#3B82F6" : "var(--border)"; bAll.style.color = filter === "ALL" ? "#60A5FA" : "var(--text-white)"; }
       if (bTrial) { bTrial.style.borderColor = filter === "TRIAL" ? "#22C55E" : "var(--border)"; bTrial.style.color = filter === "TRIAL" ? "#4ADE80" : "var(--text-white)"; }
-      if (bLic) { bLic.style.borderColor = filter === "LICENSE" ? "#06B6D4" : "var(--border)"; bLic.style.color = filter === "LICENSE" ? "#38BDF8" : "var(--text-white)"; }
       if (bPend) { bPend.style.borderColor = filter === "PENDING" ? "#EF4444" : "var(--border)"; bPend.style.color = filter === "PENDING" ? "#F87171" : "var(--text-white)"; }
 
       renderClients();
